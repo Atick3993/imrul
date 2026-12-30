@@ -251,7 +251,6 @@ button:focus-visible,[tabindex="0"]:focus-visible,.skip:focus-visible{outline:3p
 #music.off{opacity:.55}
 #music.off::after{content:"";position:absolute;width:22px;height:2px;background:currentColor;transform:rotate(-45deg)}
 
-
 /* Lyric stage (#tomayStage) */
 #tomayStage{--navy:#060b26;--peach:#dead7d;--crimson:#d91b26;--f-serif:'Playfair Display',Georgia,serif;--f-bn:'Galada',cursive;--f-script:'Alex Brush',cursive;position:fixed;inset:0;z-index:50;background:#060b26;display:none;font-family:var(--f-serif);user-select:none}
 #tomayStage.show{display:block}
@@ -469,7 +468,6 @@ canvas#artCv{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 
   <canvas id="fx" aria-hidden="true"></canvas>
   <button id="music" aria-label="Toggle music" aria-pressed="true">♪</button>
-  <div id="wm" aria-hidden="true">made by BOLT</div>
 </main>
 
 <!-- Musical Lyric Finale Stage -->
@@ -483,7 +481,6 @@ canvas#artCv{position:absolute;inset:0;width:100%;height:100%;z-index:1}
     <button id="restartBtn" aria-label="Replay song">↻ Replay</button>
     <button id="tomayBack" aria-label="Return to finale card">✕ Back</button>
   </div>
-  <div style="position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);text-align:center;font:500 11px 'Plus Jakarta Sans',sans-serif;letter-spacing:.08em;color:#dead7d;opacity:.35;pointer-events:none;z-index:11">made by BOLT</div>
 </div>
 
 <script>
@@ -673,16 +670,35 @@ function drawFx(dt){
   fctx.globalAlpha=1;
 }
 
-/* Audio (original MP3 paths preserved) */
+/* Audio (root MP3 paths for Atick3993/imrul) */
 var audioState={
   on:true, started:false, current:null, fadeTimer:null,
   t1:new Audio('yung-kai-SnapYT.App.mp3'),
   t2:new Audio('2nd.mp3'),
-  t2Played:false
+  t2Played:false, t2Unlocked:false
 };
 audioState.t1.loop=true;
 audioState.t2.loop=false;
 audioState.t2.preload='none';
+
+function unlockTrack2(){
+  if(!audioState.t2Unlocked && !audioState.t2Played){
+    audioState.t2Unlocked=true;
+    audioState.t2.muted=true;
+    var pr=audioState.t2.play();
+    if(pr&&pr.then){
+      pr.then(function(){
+        audioState.t2.pause();
+        audioState.t2.currentTime=0;
+        audioState.t2.muted=false;
+      }).catch(function(){
+        audioState.t2.muted=false;
+      });
+    } else {
+      audioState.t2.muted=false;
+    }
+  }
+}
 
 function startTrack1(){
   if(audioState.started) return;
@@ -1007,6 +1023,7 @@ function go(i){
 }
 function doGo(i){
   token++; sceneTick=null; cur=i;
+  tilt.a=0; tilt.v=0;
   if(i!==3){ fwCv.classList.remove('active'); fwReset(); }
   $$('.scene').forEach(function(e,k){ e.classList.toggle('on',k===i); });
   app.className='m-'+MODES[i];
@@ -1195,11 +1212,14 @@ var FW_MODELS=[
   { id:9,  label:'10/10 · Tourbillon Spinner → Grand Finale Heart',   whistle:true,  heavy:true  }
 ];
 
-var fwRockets=[], fwSparks=[], fwFlashes=[], fwShowActive=false, fwCanTapSky=false;
+var fwRockets=[], fwSparks=[], fwFlashes=[], fwShowActive=false, fwCanTapSky=false, fwFadeFrames=0;
 var badgeTimer=null;
 
 function fwReset(){
-  fwRockets=[]; fwSparks=[]; fwFlashes=[]; fwShowActive=false; fwCanTapSky=false;
+  fwRockets=[]; fwSparks=[]; fwFlashes=[]; fwShowActive=false; fwCanTapSky=false; fwFadeFrames=0;
+  clearTimeout(badgeTimer);
+  var b=$('#fwModelBadge');
+  if(b){ b.classList.remove('show'); b.textContent=''; }
   fwCtx.setTransform(DPR,0,0,DPR,0,0);
   fwCtx.clearRect(0,0,W,H);
 }
@@ -1343,6 +1363,8 @@ function detonateHeart(r){
   fwFlashes.push({x:x,y:y,r:scale*12,a:0.65,col:(m===2||m===4||m===8)?'#ffd56a':'#ff8da3'});
 
   function addSpark(p){
+    var maxSparks=W<600?550:900;
+    if(fwSparks.length>=maxSparks) return;
     p.life=0; p.px=p.x; p.py=p.y;
     fwSparks.push(p);
   }
@@ -1433,7 +1455,7 @@ function detonateHeart(r){
       addSpark({x:x,y:y,vx:hd.x*rad,vy:hd.y*rad,ay:.018,drag:.96,sz:2.2,col:'#ffd56a',ttl:rand(66,90),trail:1,strobe:true,ph:rand(0,6.28)});
     }
     /* Subtle glowing "2027" sparkles centered inside the giant heart */
-    var str='2027', cell=Math.max(4.5,scale*0.58), totalW=str.length*cell*3.6;
+    var str='2027', cell=Math.max(5.2,scale*0.75), totalW=str.length*cell*3.6;
     for(var ci=0;ci<str.length;ci++){
       var pts=DIGITS_2027[str[ci]];
       var ox=-totalW/2 + ci*cell*3.8 + cell*0.4;
@@ -1492,7 +1514,9 @@ function updateFireworks(dt){
 
     /* Rocket exhaust spark trail */
     var trailCount=(r.m===8||r.m===9)?3:1;
+    var maxSparks=W<600?550:900;
     for(var tc=0;tc<trailCount;tc++){
+      if(fwSparks.length>=maxSparks) break;
       fwSparks.push({
         x:r.x+rand(-2,2), y:r.y+rand(-2,2), px:r.x, py:r.y,
         vx:rand(-.45,.45), vy:rand(.4,1.6),
@@ -1586,7 +1610,15 @@ function fireworksScene(){
       }
     }
     if(fwRockets.length || fwSparks.length || fwFlashes.length){
+      fwFadeFrames=28;
       updateFireworks(dt);
+    } else if(fwFadeFrames>0){
+      fwFadeFrames--;
+      updateFireworks(dt);
+      if(fwFadeFrames===0){
+        fwCtx.setTransform(DPR,0,0,DPR,0,0);
+        fwCtx.clearRect(0,0,W,H);
+      }
     }
   };
 
@@ -1601,7 +1633,7 @@ function fireworksScene(){
 
 function runTenRocketShow(){
   var sc=$('#s3');
-  if(!sc.classList.contains('lit')) return;
+  if(!sc.classList.contains('lit') || fwShowActive) return;
   sc.classList.add('launched');
   fwShowActive=true;
   $('#wishBtn').hidden=true;
@@ -1630,6 +1662,7 @@ function runTenRocketShow(){
   });
 
   later(function(){
+    fwShowActive=false;
     fwCanTapSky=true;
     $('#fwAgainBtn').hidden=false;
     $('#fwNextBtn').hidden=false;
@@ -1696,7 +1729,7 @@ function balloons(){
     box.appendChild(b);
   });
 }
-$('#balNext').addEventListener('click',function(){ go(5); });
+$('#balNext').addEventListener('click',function(){ unlockTrack2(); go(5); });
 
 /* 5 Envelope + Unblurred Letter */
 var typed={i:0,t0:0,chars:[],on:false,done:false,userScrolled:false};
@@ -1758,7 +1791,7 @@ $('#env').addEventListener('click',function(){
   },1600);
 });
 function fastForwardLetter(){
-  if(typed.on && !typed.done){ typed.t0-=120000; }
+  if(typed.on && !typed.done){ typed.userScrolled=true; typed.t0-=120000; }
 }
 $('#card').addEventListener('click',fastForwardLetter);
 $('#card').addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); fastForwardLetter(); } });
@@ -1790,7 +1823,7 @@ $('#tomayBack').addEventListener('click',function(){
   window.stopTomay();
   $('#tomayStage').classList.remove('show');
   $('#app').style.display='';
-  if(audioState.on && audioState.current) audioState.current.play().catch(function(){});
+  if(audioState.on && audioState.current && !audioState.current.ended) audioState.current.play().catch(function(){});
 });
 
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -1863,7 +1896,7 @@ requestAnimationFrame(frame);
 (function(){
   'use strict';
 
-  const AUDIO_SRC = 'last.mp3';
+  const AUDIO_SRC = 'LASTONE.mp3';
 
   const cv = document.getElementById('artCv');
   const ctx = cv.getContext('2d');
@@ -2318,6 +2351,18 @@ requestAnimationFrame(frame);
     demoStart = performance.now();
     if (mode === 'audio') {
       media.currentTime = 0;
+      const p = media.play();
+      if (p && p.catch) p.catch(() => {
+        mode = 'demo';
+        demoStart = performance.now();
+      });
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mode === 'audio') {
+      media.pause();
+    } else if (!document.hidden && mode === 'audio' && !media.ended && document.getElementById('tomayStage').classList.contains('show')) {
       media.play().catch(() => {});
     }
   });
