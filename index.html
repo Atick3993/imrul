@@ -676,8 +676,8 @@ function drawFx(dt){
 /* Audio (original MP3 paths preserved) */
 var audioState={
   on:true, started:false, current:null, fadeTimer:null,
-  t1:new Audio('audio/yung-kai-SnapYT.App.mp3'),
-  t2:new Audio('audio/2nd.mp3'),
+  t1:new Audio('yung-kai-SnapYT.App.mp3'),
+  t2:new Audio('2nd.mp3'),
   t2Played:false
 };
 audioState.t1.loop=true;
@@ -1863,7 +1863,7 @@ requestAnimationFrame(frame);
 (function(){
   'use strict';
 
-  const AUDIO_SRC = 'audio/last.mp3';
+  const AUDIO_SRC = 'last.mp3';
 
   const cv = document.getElementById('artCv');
   const ctx = cv.getContext('2d');
